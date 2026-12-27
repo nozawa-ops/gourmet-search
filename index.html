@@ -56,7 +56,7 @@
 </head>
 <body>
 <header><div class="wrap">
-  <h1>🍽 うまい店さがし</h1>
+  <h1>🍽 うまい店さがし <span class="sub">v6</span></h1>
   <nav role="tablist">
     <button role="tab" data-view="search">さがす</button>
     <button role="tab" data-view="want">行きたい</button>
@@ -152,6 +152,7 @@ for (const v of Object.values(saved)) v.status ||= 'want';  // 以前の保存�
 
 let view = 'search', results = [], lastBody = null, nextToken = '', busy = false, searched = false;
 let useHere = false, position = null, lastPick = '';
+const failedIds = new Set();
 const details = new Map();  // 画面を開いている間だけ保持する
 
 // 価格帯が重なれば true、情報がなければ null
@@ -260,7 +261,7 @@ async function search(more){
     }
     lastBody = body; results = []; nextToken = ''; searched = false;
   }
-  // 絞り込み後に10件に満たなければ、自動で続きを取得する（1回の検索で最大3リクエスト）
+  // 後から条件を変えても漏れないように、毎回最後まで取得する（最大60件＝3リクエスト）
   let pages = 0;
   do {
     const data = await call('places:searchText', FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken',
@@ -268,7 +269,7 @@ async function search(more){
     for (const p of data.places || []) { results.push(p); details.set(p.id, p); }
     nextToken = data.nextPageToken || '';
     searched = true;
-  } while (!more && nextToken && ++pages < 3 && visible().length < 10);
+  } while (nextToken && ++pages < 3);
   render();
 }
 
@@ -278,7 +279,10 @@ async function loadSaved(){
   const missing = savedIds(view).filter(id => !details.has(id));
   const got = await Promise.allSettled(missing.map(id =>
     call(`places/${encodeURIComponent(id)}?languageCode=ja`, FIELDS.join(','))));
-  got.forEach((r, i) => { if (r.status === 'fulfilled') details.set(missing[i], r.value); });
+  got.forEach((r, i) => {
+    if (r.status === 'fulfilled') { details.set(missing[i], r.value); failedIds.delete(missing[i]); }
+    else failedIds.add(missing[i]);
+  });
   render();
   const failed = got.find(r => r.status === 'rejected');
   if (failed) setStatus('読み込めない店がありました: ' + failed.reason.message, true);
@@ -352,11 +356,11 @@ function card(p, onChange){
     visited.setAttribute('aria-pressed', saved[p.id]?.status === 'visited');
     tabelog.value = saved[p.id]?.tabelog || '';
     memo.value = saved[p.id]?.memo || '';
+    more.querySelector('summary').textContent = memo.value ? '📝 ' + memo.value : '📝 点数・メモを書く';
   };
   const persist = () => {
     if (!store.set('saved', saved)) setStatus('この環境では保存できません', true);
     paint(); counts();
-    onChange?.();
   };
   const mark = status => {
     const cur = saved[p.id];
@@ -365,16 +369,31 @@ function card(p, onChange){
       delete saved[p.id];
     } else saved[p.id] = {...cur, status};
     persist();
+    onChange?.();
   };
   for (const [b, s] of [[want, 'want'], [visited, 'visited']]) { b.type = 'button'; b.onclick = () => mark(s); }
   tabelog.onchange = memo.onchange = () => {
     saved[p.id] = {status: saved[p.id]?.status || 'want', tabelog: tabelog.value, memo: memo.value};
-    more.querySelector('summary').textContent = memo.value ? '📝 ' + memo.value : '📝 点数・メモを書く';
     persist();
   };
   marks.append(want, visited);
   paint();
   c.append(links, marks, more);
+  return c;
+}
+
+function brokenCard(id){
+  const c = el('article', '', 'card');
+  c.append(el('h2', '読み込めない店'),
+    el('div', '閉店や情報の変更のほか、通信エラーや回数の上限でも表示されます', 'sub'));
+  if (saved[id].memo) c.append(el('div', '📝 ' + saved[id].memo, 'sub'));
+  const b = el('button', 'リストから外す', 'full');
+  b.type = 'button';
+  b.onclick = () => {
+    if (!confirm('リストから外すと、点数とメモも消えます。外しますか？')) return;
+    delete saved[id]; store.set('saved', saved); render();
+  };
+  c.append(b);
   return c;
 }
 
@@ -397,6 +416,7 @@ function render(){
   const total = searching ? results.length : savedIds(view).length;
   // 保存リストで印を変えた店はその場で一覧から消える
   const nodes = list.map(p => card(p, searching ? null : render));
+  if (!searching) nodes.push(...savedIds(view).filter(id => !details.has(id) && failedIds.has(id)).map(brokenCard));
   if (!nodes.length) {
     const message = searching
       ? (Number($('minPrice').value) && Number($('maxPrice').value) && Number($('minPrice').value) > Number($('maxPrice').value) ? '予算の下限が上限より大きくなっています' : !searched ? 'エリアを入れて検索してみましょう' : total ? '条件に合う店がありません。絞り込みをゆるめてください' : '見つかりませんでした')
