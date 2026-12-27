@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>うまい店さがし</title>
+<style>
+  :root{--bg:#faf8f5;--card:#fff;--fg:#222;--sub:#6b6560;--line:#e4dfd8;--accent:#c2410c}
+  @media (prefers-color-scheme:dark){:root{--bg:#171513;--card:#23201d;--fg:#eee;--sub:#a8a29a;--line:#3a3530;--accent:#fb923c}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  h1{font-size:1.3rem;margin:4px 0 12px}
+  input,button,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  input[type=checkbox]{width:auto}
+  .wide{width:100%;margin-bottom:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .chips button{border-radius:999px;padding:5px 12px;font-size:14px}
+  button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .card h2{font-size:1.05rem;margin:0 0 4px}
+  .sub{color:var(--sub);font-size:.85rem}
+  .score{color:var(--accent);font-weight:700}
+  a{color:var(--accent)}
+  .card .row{margin:8px 0 0}
+  .card input[type=number]{width:120px}
+  .card input[type=text]{flex:1;min-width:140px}
+  #status{min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+  <h1>うまい店さがし</h1>
+
+  <details id="keyBox">
+    <summary>Google APIキーの設定</summary>
+    <div class="row">
+      <input id="key" type="password" placeholder="APIキー" autocomplete="off">
+      <button id="saveKey">この端末に保存</button>
+    </div>
+  </details>
+
+  <form id="form">
+    <input id="area" class="wide" placeholder="エリア（例: 新宿駅、京都 河原町）">
+    <label class="row"><input type="checkbox" id="here"> 現在地の近くを探す</label>
+    <input id="genre" class="wide" placeholder="ジャンル・料理名（空欄で全ジャンル）">
+    <div class="row chips" id="chips"></div>
+    <div class="row">
+      <label><input type="checkbox" id="openNow"> 営業中のみ</label>
+      <select id="sort" aria-label="並び順">
+        <option value="score">おすすめ順</option>
+        <option value="rating">★が高い順</option>
+        <option value="count">口コミが多い順</option>
+      </select>
+    </div>
+    <div class="row">
+      <select id="minRating" aria-label="最低評価">
+        <option value="0">★指定なし</option>
+        <option value="3.5">★3.5以上</option>
+        <option value="3.8">★3.8以上</option>
+        <option value="4">★4.0以上</option>
+        <option value="4.2">★4.2以上</option>
+        <option value="4.5">★4.5以上</option>
+      </select>
+      <select id="minCount" aria-label="最低口コミ数">
+        <option value="0">口コミ数指定なし</option>
+        <option value="10">10件以上</option>
+        <option value="50">50件以上</option>
+        <option value="100">100件以上</option>
+        <option value="300">300件以上</option>
+        <option value="1000">1000件以上</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="main" type="submit">検索</button>
+      <button type="button" id="showSaved">保存リスト</button>
+    </div>
+  </form>
+
+  <p id="status" class="sub" role="status"></p>
+  <p class="sub" id="attribution" hidden>店舗情報: <span translate="no">Google Maps</span></p>
+  <div id="list"></div>
+  <button id="more" hidden>もっと見る</button>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://places.googleapis.com/v1/';
+const FIELDS = ['id','displayName','formattedAddress','rating','userRatingCount','googleMapsUri','primaryTypeDisplayName','attributions'];
+const GENRES = ['すべて','ラーメン','寿司','焼肉','居酒屋','和食','そば・うどん','天ぷら','とんかつ','うなぎ','カレー','中華','韓国料理','イタリアン','フレンチ','洋食','カフェ','スイーツ','パン','バー'];
+
+// 保存するのは place_id と自分で入力した内容だけ（Googleの店舗情報は保存しない）
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+let saved = store.get('saved', {});
+let apiKey = store.get('apiKey', '');
+let places = [], lastBody = null, nextToken = '', busy = false, savedView = false;
+
+$('key').value = apiKey;
+$('keyBox').open = !apiKey;
+$('saveKey').onclick = () => {
+  apiKey = $('key').value.trim();
+  const ok = store.set('apiKey', apiKey);
+  $('status').textContent = ok ? 'APIキーを保存しました' : 'この環境では保存できません（今回だけ使えます）';
+};
+
+for (const g of GENRES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = g;
+  b.onclick = () => { $('genre').value = g === 'すべて' ? '' : g; };
+  $('chips').append(b);
+}
+
+// 口コミが少ない店は平均(3.8)に寄せて評価する
+function score(p){
+  if (!p.rating) return 0;
+  const n = p.userRatingCount || 0, m = 50, avg = 3.8;
+  return (n * p.rating + m * avg) / (n + m);
+}
+
+async function call(path, fields, body){
+  apiKey = $('key').value.trim();
+  if (!apiKey) { $('keyBox').open = true; throw new Error('先にAPIキーを設定してください'); }
+  const res = await fetch(API + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {'Content-Type':'application/json', 'X-Goog-Api-Key':apiKey, 'X-Goog-FieldMask':fields},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || 'エラー ' + res.status);
+  return data;
+}
+
+function getPosition(){
+  return new Promise((ok, ng) => {
+    if (!navigator.geolocation) return ng(new Error('現在地を取得できません'));
+    navigator.geolocation.getCurrentPosition(
+      p => ok(p.coords),
+      () => ng(new Error('現在地を取得できません。エリアを入力してください')),
+      {timeout: 10000});
+  });
+}
+
+async function run(task){
+  if (busy) return;
+  busy = true;
+  $('status').textContent = '読み込み中…';
+  try { await task(); }
+  catch (e) { $('status').textContent = e.message; }
+  finally { busy = false; }
+}
+
+async function search(more){
+  if (!more) {
+    const area = $('area').value.trim(), genre = $('genre').value.trim(), here = $('here').checked;
+    if (!area && !here) throw new Error('エリアを入力するか、現在地を選んでください');
+    const body = {
+      textQuery: [here ? '' : area, genre || '飲食店'].join(' ').trim(),
+      languageCode: 'ja', pageSize: 20
+    };
+    if ($('openNow').checked) body.openNow = true;
+    if (here) {
+      const c = await getPosition();
+      body.locationBias = {circle:{center:{latitude:c.latitude, longitude:c.longitude}, radius:1500}};
+    }
+    savedView = false; lastBody = body; places = []; nextToken = '';
+    $('list').replaceChildren(); $('more').hidden = true; $('attribution').hidden = true;
+  }
+  const fields = FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken';
+  const data = await call('places:searchText', fields, more ? {...lastBody, pageToken: nextToken} : lastBody);
+  places.push(...(data.places || []));
+  nextToken = data.nextPageToken || '';
+  render();
+}
+
+function el(tag, text, cls){
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function link(label, url){
+  const a = el('a', label);
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+
+function card(p){
+  const c = el('div', '', 'card');
+  const name = p.displayName?.text || '（店名なし）';
+  c.append(el('h2', name));
+
+  const info = el('div');
+  info.append(el('span', p.rating ? `★${p.rating.toFixed(1)}` : '★なし', 'score'),
+    el('span', `（${p.userRatingCount || 0}件） ${p.primaryTypeDisplayName?.text || ''}`, 'sub'));
+  c.append(info, el('div', p.formattedAddress || '', 'sub'));
+  for (const a of p.attributions || []) c.append(el('div', a.provider || '', 'sub'));
+
+  const links = el('div', '', 'row');
+  const q = encodeURIComponent(`食べログ ${name} ${p.formattedAddress || ''}`);
+  links.append(link('食べログで確認', 'https://www.google.com/search?q=' + q));
+  if (p.googleMapsUri) links.append(link('Googleマップ', p.googleMapsUri));
+
+  const mine = el('div', '', 'row');
+  const tabelog = el('input'); tabelog.type = 'number'; tabelog.step = '0.01'; tabelog.min = '1'; tabelog.max = '5';
+  tabelog.placeholder = '食べログ点'; tabelog.value = saved[p.id]?.tabelog || '';
+  const memo = el('input'); memo.type = 'text'; memo.placeholder = 'メモ'; memo.value = saved[p.id]?.memo || '';
+  const btn = el('button', saved[p.id] ? '保存済み（削除）' : '保存'); btn.type = 'button';
+
+  const write = () => {
+    saved[p.id] = {tabelog: tabelog.value, memo: memo.value};
+    btn.textContent = store.set('saved', saved) ? '保存済み（削除）' : '保存できません';
+  };
+  tabelog.onchange = memo.onchange = write;
+  btn.onclick = () => {
+    if (!saved[p.id]) return write();
+    delete saved[p.id];
+    store.set('saved', saved);
+    tabelog.value = memo.value = '';
+    btn.textContent = '保存';
+  };
+  mine.append(tabelog, memo, btn);
+  c.append(links, mine);
+  return c;
+}
+
+function render(){
+  const by = {score, rating: p => p.rating || 0, count: p => p.userRatingCount || 0}[$('sort').value];
+  // 絞り込みは取得済みの結果に適用する（保存リストは全件表示）
+  const minR = savedView ? 0 : Number($('minRating').value), minN = savedView ? 0 : Number($('minCount').value);
+  const shown = places.filter(p => (p.rating || 0) >= minR && (p.userRatingCount || 0) >= minN);
+  $('list').replaceChildren(...shown.sort((a, b) => by(b) - by(a)).map(card));
+  $('more').hidden = !nextToken;
+  $('attribution').hidden = !places.length;
+  $('status').textContent = !places.length ? '見つかりませんでした'
+    : shown.length === places.length ? `${shown.length}件`
+    : `${places.length}件中${shown.length}件を表示`;
+}
+
+async function showSaved(){
+  const ids = Object.keys(saved);
+  savedView = true; places = []; nextToken = '';
+  const results = await Promise.allSettled(ids.map(id =>
+    call(`places/${encodeURIComponent(id)}?languageCode=ja`, FIELDS.join(','))));
+  places = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+  render();
+  const failed = results.length - places.length;
+  if (!ids.length) $('status').textContent = '保存した店はまだありません';
+  else if (failed) $('status').textContent = `${places.length}件（${failed}件は読み込めませんでした: ${results.find(r => r.status === 'rejected').reason.message}）`;
+}
+
+$('form').onsubmit = e => { e.preventDefault(); run(() => search(false)); };
+$('more').onclick = () => run(() => search(true));
+$('showSaved').onclick = () => run(showSaved);
+$('sort').onchange = $('minRating').onchange = $('minCount').onchange = () => { if (places.length) render(); };
+</script>
+</body>
+</html>
