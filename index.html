@@ -253,17 +253,22 @@ async function search(more){
     if (!area && !useHere) throw new Error('エリアを入力するか、「現在地」を選んでください');
     const body = {textQuery: [useHere ? '' : area, genre || '飲食店'].join(' ').trim(), languageCode: 'ja', pageSize: 20};
     if ($('openNow').checked) body.openNow = true;
+    if (serverRating()) body.minRating = serverRating();
     if (useHere) {
       position = await getPosition();
       body.locationBias = {circle:{center:{latitude:position.latitude, longitude:position.longitude}, radius:1500}};
     }
     lastBody = body; results = []; nextToken = ''; searched = false;
   }
-  const data = await call('places:searchText', FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken',
-    more ? {...lastBody, pageToken: nextToken} : lastBody);
-  for (const p of data.places || []) { results.push(p); details.set(p.id, p); }
-  nextToken = data.nextPageToken || '';
-  searched = true;
+  // 絞り込み後に10件に満たなければ、自動で続きを取得する（1回の検索で最大3リクエスト）
+  let pages = 0;
+  do {
+    const data = await call('places:searchText', FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken',
+      nextToken ? {...lastBody, pageToken: nextToken} : lastBody);
+    for (const p of data.places || []) { results.push(p); details.set(p.id, p); }
+    nextToken = data.nextPageToken || '';
+    searched = true;
+  } while (!more && nextToken && ++pages < 3 && visible().length < 10);
   render();
 }
 
@@ -278,6 +283,8 @@ async function loadSaved(){
   const failed = got.find(r => r.status === 'rejected');
   if (failed) setStatus('読み込めない店がありました: ' + failed.reason.message, true);
 }
+
+const serverRating = () => Math.floor(Number($('minRating').value) * 2) / 2;
 
 function visible(){
   let list;
@@ -400,7 +407,11 @@ function render(){
   $('toolbar').hidden = !list.length;
   $('attribution').hidden = !list.length;
   $('more').hidden = !searching || !nextToken;
-  setStatus(!list.length ? '' : list.length === total ? `${total}件` : `${total}件中${list.length}件を表示`);
+  const loosened = searching && searched && (lastBody.minRating || 0) > serverRating();
+  setStatus([
+    !list.length ? '' : list.length === total ? `${total}件` : `${total}件中${list.length}件を表示`,
+    loosened ? '評価の条件をゆるめたので、もう一度「検索する」を押してください' : ''
+  ].filter(Boolean).join('　'), loosened);
 }
 
 function pick(){
