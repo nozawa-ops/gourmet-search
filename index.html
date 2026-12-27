@@ -56,7 +56,7 @@
 </head>
 <body>
 <header><div class="wrap">
-  <h1>🍽 うまい店さがし <span class="sub">v6</span></h1>
+  <h1>🍽 うまい店さがし <span class="sub">v7</span></h1>
   <nav role="tablist">
     <button role="tab" data-view="search">さがす</button>
     <button role="tab" data-view="want">行きたい</button>
@@ -254,7 +254,6 @@ async function search(more){
     if (!area && !useHere) throw new Error('エリアを入力するか、「現在地」を選んでください');
     const body = {textQuery: [useHere ? '' : area, genre || '飲食店'].join(' ').trim(), languageCode: 'ja', pageSize: 20};
     if ($('openNow').checked) body.openNow = true;
-    if (serverRating()) body.minRating = serverRating();
     if (useHere) {
       position = await getPosition();
       body.locationBias = {circle:{center:{latitude:position.latitude, longitude:position.longitude}, radius:1500}};
@@ -287,8 +286,6 @@ async function loadSaved(){
   const failed = got.find(r => r.status === 'rejected');
   if (failed) setStatus('読み込めない店がありました: ' + failed.reason.message, true);
 }
-
-const serverRating = () => Math.floor(Number($('minRating').value) * 2) / 2;
 
 function visible(){
   let list;
@@ -427,11 +424,9 @@ function render(){
   $('toolbar').hidden = !list.length;
   $('attribution').hidden = !list.length;
   $('more').hidden = !searching || !nextToken;
-  const loosened = searching && searched && (lastBody.minRating || 0) > serverRating();
-  setStatus([
-    !list.length ? '' : list.length === total ? `${total}件` : `${total}件中${list.length}件を表示`,
-    loosened ? '評価の条件をゆるめたので、もう一度「検索する」を押してください' : ''
-  ].filter(Boolean).join('　'), loosened);
+  // 何を検索して何件から絞ったかを表示する
+  const count = !list.length && !total ? '' : list.length === total ? `${total}件` : `${total}件中${list.length}件を表示`;
+  setStatus(searching && searched && count ? `「${lastBody.textQuery}」の検索結果: ${count}` : count);
 }
 
 function pick(){
