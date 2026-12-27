@@ -92,7 +92,8 @@
           <option value="">指定なし</option><option value="0-1000">〜1,000円</option><option value="1000-3000">1,000〜3,000円</option>
           <option value="3000-6000">3,000〜6,000円</option><option value="6000-10000">6,000〜10,000円</option><option value="10000-">10,000円〜</option>
         </select></label>
-        <label class="span">予算の上限（円）<input type="number" id="maxPrice" inputmode="numeric" min="0" step="500" placeholder="例: 3000（指定なしは空欄）"></label>
+        <label>予算の下限（円）<input type="number" id="minPrice" inputmode="numeric" min="0" step="500" placeholder="例: 2000"></label>
+        <label>予算の上限（円）<input type="number" id="maxPrice" inputmode="numeric" min="0" step="500" placeholder="例: 5000"></label>
         <label>曜日<select id="day">
           <option value="">今日</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option>
           <option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option><option value="0">日曜</option>
@@ -139,7 +140,7 @@ const $ = id => document.getElementById(id);
 const API = 'https://places.googleapis.com/v1/';
 const FIELDS = ['id','displayName','formattedAddress','location','rating','userRatingCount','googleMapsUri','primaryTypeDisplayName','attributions','priceRange','regularOpeningHours'];
 const GENRES = ['すべて','ラーメン','寿司','焼肉','居酒屋','和食','そば・うどん','天ぷら','とんかつ','うなぎ','カレー','中華','韓国料理','イタリアン','フレンチ','洋食','カフェ','スイーツ','パン','バー'];
-const FILTERS = ['minRating','minCount','budget','maxPrice','day','time','unknown'];
+const FILTERS = ['minRating','minCount','budget','minPrice','maxPrice','day','time','unknown'];
 
 // 保存するのは place_id と自分で入力した内容だけ（Googleの店舗情報は保存しない）
 const store = {
@@ -163,11 +164,12 @@ function inBudget(p, value){
   return start < max && end > min;
 }
 
-// 価格帯の上端が予算以内なら true、情報がなければ null
-function withinMax(p, max){
+// 価格帯全体が指定した予算の範囲内なら true、情報がなければ null
+function withinPrice(p, min, max){
   const r = p.priceRange;
   if (!r || (!r.startPrice && !r.endPrice)) return null;
-  return !!r.endPrice && Number(r.endPrice.units || 0) <= max;
+  if (min && Number(r.startPrice?.units || 0) < min) return false;
+  return !max || (!!r.endPrice && Number(r.endPrice.units || 0) <= max);
 }
 
 // 指定の曜日・時刻に営業していれば true、情報がなければ null（日をまたぐ営業に対応）
@@ -281,10 +283,10 @@ function visible(){
   let list;
   if (view === 'search') {
     const minR = Number($('minRating').value), minN = Number($('minCount').value);
-    const budget = $('budget').value, maxPrice = Number($('maxPrice').value), time = $('time').value;
+    const budget = $('budget').value, minPrice = Number($('minPrice').value), maxPrice = Number($('maxPrice').value), time = $('time').value;
     const ok = v => v === null ? $('unknown').checked : v;
     list = results.filter(p => (p.rating || 0) >= minR && (p.userRatingCount || 0) >= minN
-      && (!budget || ok(inBudget(p, budget))) && (!maxPrice || ok(withinMax(p, maxPrice))) && (!time || ok(openAt(p, targetDay(), time))));
+      && (!budget || ok(inBudget(p, budget))) && ((!minPrice && !maxPrice) || ok(withinPrice(p, minPrice, maxPrice))) && (!time || ok(openAt(p, targetDay(), time))));
   } else {
     list = savedIds(view).map(id => details.get(id)).filter(Boolean);
   }
@@ -390,7 +392,7 @@ function render(){
   const nodes = list.map(p => card(p, searching ? null : render));
   if (!nodes.length) {
     const message = searching
-      ? (!searched ? 'エリアを入れて検索してみましょう' : total ? '条件に合う店がありません。絞り込みをゆるめてください' : '見つかりませんでした')
+      ? (Number($('minPrice').value) && Number($('maxPrice').value) && Number($('minPrice').value) > Number($('maxPrice').value) ? '予算の下限が上限より大きくなっています' : !searched ? 'エリアを入れて検索してみましょう' : total ? '条件に合う店がありません。絞り込みをゆるめてください' : '見つかりませんでした')
       : (!total ? (view === 'want' ? '気になる店の「♡ 行きたい」を押すと、ここに並びます' : '訪れた店の「✓ 行った」を押すと、ここに並びます') : '');
     if (message) nodes.push(el('p', message, 'empty'));
   }
@@ -443,10 +445,10 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
   window.scrollTo(0, 0);
 };
 for (const id of FILTERS) $(id).onchange = render;
-$('maxPrice').oninput = render;
+$('minPrice').oninput = $('maxPrice').oninput = render;
 $('reset').onclick = () => {
   $('minRating').value = $('minCount').value = '0';
-  $('budget').value = $('maxPrice').value = $('day').value = $('time').value = '';
+  $('budget').value = $('minPrice').value = $('maxPrice').value = $('day').value = $('time').value = '';
   $('unknown').checked = false;
   render();
 };
