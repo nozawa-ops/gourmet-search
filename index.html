@@ -5,89 +5,140 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>うまい店さがし</title>
 <style>
-  :root{--bg:#faf8f5;--card:#fff;--fg:#222;--sub:#6b6560;--line:#e4dfd8;--accent:#c2410c}
-  @media (prefers-color-scheme:dark){:root{--bg:#171513;--card:#23201d;--fg:#eee;--sub:#a8a29a;--line:#3a3530;--accent:#fb923c}}
+  :root{--bg:#f7f4f0;--card:#fff;--fg:#24201d;--sub:#6f675f;--line:#e6dfd6;--accent:#c2410c;--soft:#fdeee4;--on:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#161413;--card:#22201e;--fg:#f0ece7;--sub:#ada49b;--line:#3a3531;--accent:#fb923c;--soft:#3a2616;--on:#1b1008}}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-  main{max-width:640px;margin:0 auto;padding:16px}
-  h1{font-size:1.3rem;margin:4px 0 12px}
-  input,button,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
-  input[type=checkbox]{width:auto}
-  .wide{width:100%;margin-bottom:8px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-  .chips button{border-radius:999px;padding:5px 12px;font-size:14px}
-  button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
-  .card h2{font-size:1.05rem;margin:0 0 4px}
+  [hidden]{display:none!important}
+  body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;background:var(--bg);color:var(--fg);line-height:1.5}
+  .wrap{max-width:680px;margin:0 auto;padding:0 14px}
+  main.wrap{padding-top:14px;padding-bottom:40px}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  h1{font-size:1.15rem;margin:0;padding:10px 0 6px}
+  nav{display:flex}
+  nav button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--sub);font-weight:600}
+  nav button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+  input,button,select{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+  button,select,summary{cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--accent)}
+  .panel,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1;min-width:0}
+  .full{width:100%}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 2px;scrollbar-width:thin}
+  .chips button{flex:none;border-radius:999px;font-size:14px;min-height:36px;padding:4px 14px}
+  @media (min-width:600px){.chips{flex-wrap:wrap;overflow:visible}}
+  button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+  .primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+  .check{display:flex;gap:8px;align-items:center;min-height:36px}
+  summary{font-weight:600;min-height:32px}
+  .filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .filters label{display:flex;flex-direction:column;font-size:.8rem;color:var(--sub);gap:4px;min-width:0}
+  .filters .span{grid-column:1/-1}
   .sub{color:var(--sub);font-size:.85rem}
-  .score{color:var(--accent);font-weight:700}
-  a{color:var(--accent)}
-  .card .row{margin:8px 0 0}
-  .card input[type=number]{width:120px}
-  .card input[type=text]{flex:1;min-width:140px}
-  #status{min-height:1.4em}
+  .error{color:var(--accent);font-weight:600}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px}
+  .card h2{font-size:1.1rem;margin:0 0 2px;overflow-wrap:anywhere}
+  .score{color:var(--accent);font-weight:700;font-size:1.05rem}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .badge{background:var(--soft);border-radius:6px;padding:1px 8px;font-size:.8rem}
+  .links{display:flex;gap:8px;margin:10px 0}
+  .links a{flex:1;text-align:center;border:1px solid var(--line);border-radius:10px;padding:9px;color:var(--accent);text-decoration:none;font-weight:600;font-size:.9rem}
+  .marks button{flex:1}
+  .card details{margin-top:8px}
+  .card details summary{font-weight:400;font-size:.9rem;color:var(--sub)}
+  .card details input{margin-top:6px}
+  .empty{text-align:center;color:var(--sub);padding:28px 10px}
+  dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--fg);padding:14px;width:min(94vw,520px);max-height:90vh}
+  dialog::backdrop{background:#0008}
 </style>
 </head>
 <body>
-<main>
-  <h1>うまい店さがし</h1>
+<header><div class="wrap">
+  <h1>🍽 うまい店さがし</h1>
+  <nav role="tablist">
+    <button role="tab" data-view="search">さがす</button>
+    <button role="tab" data-view="want">行きたい</button>
+    <button role="tab" data-view="visited">行った</button>
+  </nav>
+</div></header>
 
-  <details id="keyBox">
-    <summary>Google APIキーの設定</summary>
-    <div class="row">
-      <input id="key" type="password" placeholder="APIキー" autocomplete="off">
-      <button id="saveKey">この端末に保存</button>
-    </div>
-  </details>
+<main class="wrap">
+  <section id="searchPane">
+    <form id="form" class="panel">
+      <div class="row">
+        <input id="area" class="grow" placeholder="エリア（例: 新宿駅）" aria-label="エリア">
+        <button type="button" id="here" aria-pressed="false">📍 現在地</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <input id="genre" class="full" placeholder="料理名でもOK（例: 牡蠣、もつ鍋）" aria-label="ジャンル・料理名">
+      <label class="check"><input type="checkbox" id="openNow"> 今営業中の店だけ検索する</label>
+      <button class="primary full" type="submit" id="go">検索する</button>
+    </form>
 
-  <form id="form">
-    <input id="area" class="wide" placeholder="エリア（例: 新宿駅、京都 河原町）">
-    <label class="row"><input type="checkbox" id="here"> 現在地の近くを探す</label>
-    <input id="genre" class="wide" placeholder="ジャンル・料理名（空欄で全ジャンル）">
-    <div class="row chips" id="chips"></div>
-    <div class="row">
-      <label><input type="checkbox" id="openNow"> 営業中のみ</label>
-      <select id="sort" aria-label="並び順">
-        <option value="score">おすすめ順</option>
-        <option value="rating">★が高い順</option>
-        <option value="count">口コミが多い順</option>
-      </select>
-    </div>
-    <div class="row">
-      <select id="minRating" aria-label="最低評価">
-        <option value="0">★指定なし</option>
-        <option value="3.5">★3.5以上</option>
-        <option value="3.8">★3.8以上</option>
-        <option value="4">★4.0以上</option>
-        <option value="4.2">★4.2以上</option>
-        <option value="4.5">★4.5以上</option>
-      </select>
-      <select id="minCount" aria-label="最低口コミ数">
-        <option value="0">口コミ数指定なし</option>
-        <option value="10">10件以上</option>
-        <option value="50">50件以上</option>
-        <option value="100">100件以上</option>
-        <option value="300">300件以上</option>
-        <option value="1000">1000件以上</option>
-      </select>
-    </div>
-    <div class="row">
-      <button class="main" type="submit">検索</button>
-      <button type="button" id="showSaved">保存リスト</button>
-    </div>
-  </form>
+    <details class="panel" id="filterBox">
+      <summary id="filterTitle">絞り込み</summary>
+      <div class="filters">
+        <label>評価<select id="minRating">
+          <option value="0">指定なし</option><option value="3.5">★3.5以上</option><option value="3.8">★3.8以上</option>
+          <option value="4">★4.0以上</option><option value="4.2">★4.2以上</option><option value="4.5">★4.5以上</option>
+        </select></label>
+        <label>口コミ数<select id="minCount">
+          <option value="0">指定なし</option><option value="10">10件以上</option><option value="50">50件以上</option>
+          <option value="100">100件以上</option><option value="300">300件以上</option><option value="1000">1000件以上</option>
+        </select></label>
+        <label class="span">価格帯<select id="budget">
+          <option value="">指定なし</option><option value="0-1000">〜1,000円</option><option value="1000-3000">1,000〜3,000円</option>
+          <option value="3000-6000">3,000〜6,000円</option><option value="6000-10000">6,000〜10,000円</option><option value="10000-">10,000円〜</option>
+        </select></label>
+        <label>曜日<select id="day">
+          <option value="">今日</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option>
+          <option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option><option value="0">日曜</option>
+        </select></label>
+        <label>この時刻に営業<input type="time" id="time"></label>
+        <label class="span check"><span class="row"><input type="checkbox" id="unknown"> 価格・営業時間が不明な店も表示</span></label>
+        <button type="button" id="reset" class="span">条件をリセット</button>
+      </div>
+    </details>
+  </section>
+
+  <div class="toolbar" id="toolbar" hidden>
+    <select id="sort" class="grow" aria-label="並び順">
+      <option value="score">おすすめ順</option><option value="near">近い順</option>
+      <option value="rating">★が高い順</option><option value="count">口コミが多い順</option>
+    </select>
+    <button type="button" id="pick" class="primary">🎲 おまかせ</button>
+  </div>
 
   <p id="status" class="sub" role="status"></p>
   <p class="sub" id="attribution" hidden>店舗情報: <span translate="no">Google Maps</span></p>
   <div id="list"></div>
-  <button id="more" hidden>もっと見る</button>
+  <button id="more" class="full" hidden>もっと見る</button>
+
+  <details class="panel" id="keyBox" style="margin-top:24px">
+    <summary>⚙ Google APIキーの設定</summary>
+    <div class="row">
+      <input id="key" class="grow" type="password" placeholder="APIキー" autocomplete="off" aria-label="APIキー">
+      <button type="button" id="saveKey">この端末に保存</button>
+    </div>
+  </details>
 </main>
 
+<dialog id="dialog">
+  <p class="sub" style="margin-top:0">今日のおまかせはこちら</p>
+  <div id="pickCard"></div>
+  <div class="row">
+    <button type="button" id="again" class="primary grow">もう一回</button>
+    <button type="button" id="close" class="grow">閉じる</button>
+  </div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const API = 'https://places.googleapis.com/v1/';
-const FIELDS = ['id','displayName','formattedAddress','rating','userRatingCount','googleMapsUri','primaryTypeDisplayName','attributions'];
+const FIELDS = ['id','displayName','formattedAddress','location','rating','userRatingCount','googleMapsUri','primaryTypeDisplayName','attributions','priceRange','regularOpeningHours'];
 const GENRES = ['すべて','ラーメン','寿司','焼肉','居酒屋','和食','そば・うどん','天ぷら','とんかつ','うなぎ','カレー','中華','韓国料理','イタリアン','フレンチ','洋食','カフェ','スイーツ','パン','バー'];
+const FILTERS = ['minRating','minCount','budget','day','time','unknown'];
 
 // 保存するのは place_id と自分で入力した内容だけ（Googleの店舗情報は保存しない）
 const store = {
@@ -95,38 +146,66 @@ const store = {
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 let saved = store.get('saved', {});
-let apiKey = store.get('apiKey', '');
-let places = [], lastBody = null, nextToken = '', busy = false, savedView = false;
+for (const v of Object.values(saved)) v.status ||= 'want';  // 以前の保存リストは「行きたい」に
 
-$('key').value = apiKey;
-$('keyBox').open = !apiKey;
-$('saveKey').onclick = () => {
-  apiKey = $('key').value.trim();
-  const ok = store.set('apiKey', apiKey);
-  $('status').textContent = ok ? 'APIキーを保存しました' : 'この環境では保存できません（今回だけ使えます）';
-};
+let view = 'search', results = [], lastBody = null, nextToken = '', busy = false, searched = false;
+let useHere = false, position = null, lastPick = '';
+const details = new Map();  // 画面を開いている間だけ保持する
 
-for (const g of GENRES) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = g;
-  b.onclick = () => { $('genre').value = g === 'すべて' ? '' : g; };
-  $('chips').append(b);
+// 価格帯が重なれば true、情報がなければ null
+function inBudget(p, value){
+  const r = p.priceRange;
+  if (!r || (!r.startPrice && !r.endPrice)) return null;
+  const [min, max] = value.split('-').map(v => v === '' ? Infinity : Number(v));
+  const start = Number(r.startPrice?.units || 0);
+  const end = r.endPrice ? Number(r.endPrice.units || 0) : Infinity;
+  return start < max && end > min;
 }
 
-// 口コミが少ない店は平均(3.8)に寄せて評価する
-function score(p){
+// 指定の曜日・時刻に営業していれば true、情報がなければ null（日をまたぐ営業に対応）
+function openAt(p, day, time){
+  const periods = p.regularOpeningHours?.periods;
+  if (!periods?.length) return null;
+  const week = 7 * 1440, min = (d, h, m) => d * 1440 + h * 60 + m;
+  const [h, m] = time.split(':').map(Number), t = min(day, h, m);
+  return periods.some(({open, close}) => {
+    if (!close) return true;  // 24時間営業
+    const from = min(open.day, open.hour || 0, open.minute || 0);
+    let to = min(close.day, close.hour || 0, close.minute || 0);
+    if (to <= from) to += week;
+    return (t >= from && t < to) || (t + week >= from && t + week < to);
+  });
+}
+
+const targetDay = () => $('day').value === '' ? new Date().getDay() : Number($('day').value);
+
+function priceText(r){
+  if (!r) return '';
+  const yen = m => m ? Number(m.units || 0).toLocaleString('ja-JP') : '';
+  return `${yen(r.startPrice)}〜${yen(r.endPrice)}円`;
+}
+
+function score(p){  // 口コミが少ない店は平均(3.8)に寄せて評価する
   if (!p.rating) return 0;
   const n = p.userRatingCount || 0, m = 50, avg = 3.8;
   return (n * p.rating + m * avg) / (n + m);
 }
 
+function distance(p){  // 現在地からの直線距離(m)
+  if (!position || !p.location) return null;
+  const rad = d => d * Math.PI / 180;
+  const a = Math.sin(rad(p.location.latitude - position.latitude) / 2) ** 2
+    + Math.cos(rad(position.latitude)) * Math.cos(rad(p.location.latitude))
+    * Math.sin(rad(p.location.longitude - position.longitude) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(a));
+}
+
 async function call(path, fields, body){
-  apiKey = $('key').value.trim();
-  if (!apiKey) { $('keyBox').open = true; throw new Error('先にAPIキーを設定してください'); }
+  const key = $('key').value.trim();
+  if (!key) { $('keyBox').open = true; throw new Error('先に、画面下の設定でAPIキーを保存してください'); }
   const res = await fetch(API + path, {
     method: body ? 'POST' : 'GET',
-    headers: {'Content-Type':'application/json', 'X-Goog-Api-Key':apiKey, 'X-Goog-FieldMask':fields},
+    headers: {'Content-Type':'application/json', 'X-Goog-Api-Key':key, 'X-Goog-FieldMask':fields},
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({}));
@@ -136,44 +215,74 @@ async function call(path, fields, body){
 
 function getPosition(){
   return new Promise((ok, ng) => {
-    if (!navigator.geolocation) return ng(new Error('現在地を取得できません'));
-    navigator.geolocation.getCurrentPosition(
-      p => ok(p.coords),
-      () => ng(new Error('現在地を取得できません。エリアを入力してください')),
-      {timeout: 10000});
+    const fail = () => ng(new Error('現在地を取得できません。ブラウザの位置情報の許可を確認してください'));
+    if (!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition(p => ok(p.coords), fail, {timeout: 10000});
   });
+}
+
+function setStatus(text, error){
+  $('status').textContent = text;
+  $('status').className = error ? 'error' : 'sub';
 }
 
 async function run(task){
   if (busy) return;
   busy = true;
-  $('status').textContent = '読み込み中…';
+  const locked = [$('go'), $('more'), ...document.querySelectorAll('nav button')];
+  locked.forEach(b => b.disabled = true);
+  setStatus('読み込み中…');
   try { await task(); }
-  catch (e) { $('status').textContent = e.message; }
-  finally { busy = false; }
+  catch (e) { render(); setStatus(e.message, true); }
+  finally { busy = false; locked.forEach(b => b.disabled = false); }
 }
 
 async function search(more){
   if (!more) {
-    const area = $('area').value.trim(), genre = $('genre').value.trim(), here = $('here').checked;
-    if (!area && !here) throw new Error('エリアを入力するか、現在地を選んでください');
-    const body = {
-      textQuery: [here ? '' : area, genre || '飲食店'].join(' ').trim(),
-      languageCode: 'ja', pageSize: 20
-    };
+    const area = $('area').value.trim(), genre = $('genre').value.trim();
+    if (!area && !useHere) throw new Error('エリアを入力するか、「現在地」を選んでください');
+    const body = {textQuery: [useHere ? '' : area, genre || '飲食店'].join(' ').trim(), languageCode: 'ja', pageSize: 20};
     if ($('openNow').checked) body.openNow = true;
-    if (here) {
-      const c = await getPosition();
-      body.locationBias = {circle:{center:{latitude:c.latitude, longitude:c.longitude}, radius:1500}};
+    if (useHere) {
+      position = await getPosition();
+      body.locationBias = {circle:{center:{latitude:position.latitude, longitude:position.longitude}, radius:1500}};
     }
-    savedView = false; lastBody = body; places = []; nextToken = '';
-    $('list').replaceChildren(); $('more').hidden = true; $('attribution').hidden = true;
+    lastBody = body; results = []; nextToken = ''; searched = false;
   }
-  const fields = FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken';
-  const data = await call('places:searchText', fields, more ? {...lastBody, pageToken: nextToken} : lastBody);
-  places.push(...(data.places || []));
+  const data = await call('places:searchText', FIELDS.map(f => 'places.' + f).join(',') + ',nextPageToken',
+    more ? {...lastBody, pageToken: nextToken} : lastBody);
+  for (const p of data.places || []) { results.push(p); details.set(p.id, p); }
   nextToken = data.nextPageToken || '';
+  searched = true;
   render();
+}
+
+const savedIds = status => Object.keys(saved).filter(id => saved[id].status === status);
+
+async function loadSaved(){
+  const missing = savedIds(view).filter(id => !details.has(id));
+  const got = await Promise.allSettled(missing.map(id =>
+    call(`places/${encodeURIComponent(id)}?languageCode=ja`, FIELDS.join(','))));
+  got.forEach((r, i) => { if (r.status === 'fulfilled') details.set(missing[i], r.value); });
+  render();
+  const failed = got.find(r => r.status === 'rejected');
+  if (failed) setStatus('読み込めない店がありました: ' + failed.reason.message, true);
+}
+
+function visible(){
+  let list;
+  if (view === 'search') {
+    const minR = Number($('minRating').value), minN = Number($('minCount').value);
+    const budget = $('budget').value, time = $('time').value;
+    const ok = v => v === null ? $('unknown').checked : v;
+    list = results.filter(p => (p.rating || 0) >= minR && (p.userRatingCount || 0) >= minN
+      && (!budget || ok(inBudget(p, budget))) && (!time || ok(openAt(p, targetDay(), time))));
+  } else {
+    list = savedIds(view).map(id => details.get(id)).filter(Boolean);
+  }
+  const by = {score, rating: p => p.rating || 0, count: p => p.userRatingCount || 0,
+    near: p => -(distance(p) ?? Infinity)}[$('sort').value];
+  return [...list].sort((a, b) => by(b) - by(a));
 }
 
 function el(tag, text, cls){
@@ -189,74 +298,169 @@ function link(label, url){
   return a;
 }
 
-function card(p){
-  const c = el('div', '', 'card');
+function card(p, onChange){
+  const c = el('article', '', 'card');
   const name = p.displayName?.text || '（店名なし）';
-  c.append(el('h2', name));
-
   const info = el('div');
   info.append(el('span', p.rating ? `★${p.rating.toFixed(1)}` : '★なし', 'score'),
-    el('span', `（${p.userRatingCount || 0}件） ${p.primaryTypeDisplayName?.text || ''}`, 'sub'));
-  c.append(info, el('div', p.formattedAddress || '', 'sub'));
+    el('span', `（${(p.userRatingCount || 0).toLocaleString('ja-JP')}件） ${p.primaryTypeDisplayName?.text || ''}`, 'sub'));
+
+  const badges = el('div', '', 'badges');
+  const d = distance(p);
+  if (d !== null) badges.append(el('span', d < 1000 ? `直線 ${Math.round(d / 10) * 10}m` : `直線 ${(d / 1000).toFixed(1)}km`, 'badge'));
+  if (p.priceRange) badges.append(el('span', priceText(p.priceRange), 'badge'));
+  if (saved[p.id]?.tabelog) badges.append(el('span', `食べログ ${saved[p.id].tabelog}`, 'badge'));
+
+  c.append(el('h2', name), info, badges);
+  const dayName = '日月火水木金土'[targetDay()] + '曜日';
+  const hours = p.regularOpeningHours?.weekdayDescriptions?.find(t => t.startsWith(dayName));
+  if (hours) c.append(el('div', '🕒 ' + hours, 'sub'));
+  c.append(el('div', (p.formattedAddress || '').replace(/^日本、/, ''), 'sub'));
   for (const a of p.attributions || []) c.append(el('div', a.provider || '', 'sub'));
 
-  const links = el('div', '', 'row');
-  const q = encodeURIComponent(`食べログ ${name} ${p.formattedAddress || ''}`);
-  links.append(link('食べログで確認', 'https://www.google.com/search?q=' + q));
+  const links = el('div', '', 'links');
+  links.append(link('食べログで確認', 'https://www.google.com/search?q=' + encodeURIComponent(`食べログ ${name} ${p.formattedAddress || ''}`)));
   if (p.googleMapsUri) links.append(link('Googleマップ', p.googleMapsUri));
 
-  const mine = el('div', '', 'row');
-  const tabelog = el('input'); tabelog.type = 'number'; tabelog.step = '0.01'; tabelog.min = '1'; tabelog.max = '5';
-  tabelog.placeholder = '食べログ点'; tabelog.value = saved[p.id]?.tabelog || '';
-  const memo = el('input'); memo.type = 'text'; memo.placeholder = 'メモ'; memo.value = saved[p.id]?.memo || '';
-  const btn = el('button', saved[p.id] ? '保存済み（削除）' : '保存'); btn.type = 'button';
+  const marks = el('div', '', 'row marks');
+  const want = el('button', '♡ 行きたい'), visited = el('button', '✓ 行った');
+  const more = el('details');
+  const tabelog = el('input', '', 'full'); tabelog.type = 'number'; tabelog.step = '0.01'; tabelog.min = '1'; tabelog.max = '5';
+  tabelog.placeholder = '食べログの点数'; tabelog.setAttribute('aria-label', '食べログの点数');
+  const memo = el('input', '', 'full'); memo.placeholder = 'メモ（食べたもの、感想など）'; memo.setAttribute('aria-label', 'メモ');
+  more.append(el('summary', saved[p.id]?.memo ? '📝 ' + saved[p.id].memo : '📝 点数・メモを書く'), tabelog, memo);
 
-  const write = () => {
-    saved[p.id] = {tabelog: tabelog.value, memo: memo.value};
-    btn.textContent = store.set('saved', saved) ? '保存済み（削除）' : '保存できません';
+  const paint = () => {
+    want.setAttribute('aria-pressed', saved[p.id]?.status === 'want');
+    visited.setAttribute('aria-pressed', saved[p.id]?.status === 'visited');
+    tabelog.value = saved[p.id]?.tabelog || '';
+    memo.value = saved[p.id]?.memo || '';
   };
-  tabelog.onchange = memo.onchange = write;
-  btn.onclick = () => {
-    if (!saved[p.id]) return write();
-    delete saved[p.id];
-    store.set('saved', saved);
-    tabelog.value = memo.value = '';
-    btn.textContent = '保存';
+  const persist = () => {
+    if (!store.set('saved', saved)) setStatus('この環境では保存できません', true);
+    paint(); counts();
+    onChange?.();
   };
-  mine.append(tabelog, memo, btn);
-  c.append(links, mine);
+  const mark = status => {
+    const cur = saved[p.id];
+    if (cur?.status === status) {
+      if ((cur.memo || cur.tabelog) && !confirm('リストから外すと、点数とメモも消えます。外しますか？')) return;
+      delete saved[p.id];
+    } else saved[p.id] = {...cur, status};
+    persist();
+  };
+  for (const [b, s] of [[want, 'want'], [visited, 'visited']]) { b.type = 'button'; b.onclick = () => mark(s); }
+  tabelog.onchange = memo.onchange = () => {
+    saved[p.id] = {status: saved[p.id]?.status || 'want', tabelog: tabelog.value, memo: memo.value};
+    more.querySelector('summary').textContent = memo.value ? '📝 ' + memo.value : '📝 点数・メモを書く';
+    persist();
+  };
+  marks.append(want, visited);
+  paint();
+  c.append(links, marks, more);
   return c;
 }
 
-function render(){
-  const by = {score, rating: p => p.rating || 0, count: p => p.userRatingCount || 0}[$('sort').value];
-  // 絞り込みは取得済みの結果に適用する（保存リストは全件表示）
-  const minR = savedView ? 0 : Number($('minRating').value), minN = savedView ? 0 : Number($('minCount').value);
-  const shown = places.filter(p => (p.rating || 0) >= minR && (p.userRatingCount || 0) >= minN);
-  $('list').replaceChildren(...shown.sort((a, b) => by(b) - by(a)).map(card));
-  $('more').hidden = !nextToken;
-  $('attribution').hidden = !places.length;
-  $('status').textContent = !places.length ? '見つかりませんでした'
-    : shown.length === places.length ? `${shown.length}件`
-    : `${places.length}件中${shown.length}件を表示`;
+function counts(){
+  for (const b of document.querySelectorAll('nav button')) {
+    const s = b.dataset.view;
+    if (s !== 'search') b.textContent = `${s === 'want' ? '行きたい' : '行った'} ${savedIds(s).length || ''}`.trim();
+    b.setAttribute('aria-selected', s === view);
+  }
 }
 
-async function showSaved(){
-  const ids = Object.keys(saved);
-  savedView = true; places = []; nextToken = '';
-  const results = await Promise.allSettled(ids.map(id =>
-    call(`places/${encodeURIComponent(id)}?languageCode=ja`, FIELDS.join(','))));
-  places = results.filter(r => r.status === 'fulfilled').map(r => r.value);
-  render();
-  const failed = results.length - places.length;
-  if (!ids.length) $('status').textContent = '保存した店はまだありません';
-  else if (failed) $('status').textContent = `${places.length}件（${failed}件は読み込めませんでした: ${results.find(r => r.status === 'rejected').reason.message}）`;
+function render(){
+  counts();
+  const searching = view === 'search';
+  $('searchPane').hidden = !searching;
+  const active = FILTERS.filter(id => !['day','unknown'].includes(id) && !['', '0'].includes($(id).value)).length;
+  $('filterTitle').textContent = active ? `絞り込み（${active}件の条件を適用中）` : '絞り込み';
+
+  const list = visible();
+  const total = searching ? results.length : savedIds(view).length;
+  // 保存リストで印を変えた店はその場で一覧から消える
+  const nodes = list.map(p => card(p, searching ? null : render));
+  if (!nodes.length) {
+    const message = searching
+      ? (!searched ? 'エリアを入れて検索してみましょう' : total ? '条件に合う店がありません。絞り込みをゆるめてください' : '見つかりませんでした')
+      : (!total ? (view === 'want' ? '気になる店の「♡ 行きたい」を押すと、ここに並びます' : '訪れた店の「✓ 行った」を押すと、ここに並びます') : '');
+    if (message) nodes.push(el('p', message, 'empty'));
+  }
+  $('list').replaceChildren(...nodes);
+  $('toolbar').hidden = !list.length;
+  $('attribution').hidden = !list.length;
+  $('more').hidden = !searching || !nextToken;
+  setStatus(!list.length ? '' : list.length === total ? `${total}件` : `${total}件中${list.length}件を表示`);
 }
+
+function pick(){
+  const list = visible();
+  if (!list.length) return;
+  const others = list.filter(p => p.id !== lastPick);
+  const pool = others.length ? others : list;
+  const p = pool[Math.floor(Math.random() * pool.length)];
+  lastPick = p.id;
+  $('pickCard').replaceChildren(card(p));
+  $('again').disabled = list.length < 2;
+  if (!$('dialog').open) $('dialog').showModal();
+}
+
+function setGenre(value){
+  $('genre').value = value;
+  for (const b of $('chips').children) b.setAttribute('aria-pressed', b.textContent === (value || 'すべて'));
+}
+
+for (const g of GENRES) {
+  const b = el('button', g);
+  b.type = 'button';
+  b.onclick = () => setGenre(g === 'すべて' ? '' : g);
+  $('chips').append(b);
+}
+setGenre('');
+$('genre').oninput = () => setGenre($('genre').value);
+
+$('here').onclick = () => {
+  useHere = !useHere;
+  $('here').setAttribute('aria-pressed', useHere);
+  $('area').disabled = useHere;
+  $('area').placeholder = useHere ? '現在地の周辺を検索します' : 'エリア（例: 新宿駅）';
+};
 
 $('form').onsubmit = e => { e.preventDefault(); run(() => search(false)); };
 $('more').onclick = () => run(() => search(true));
-$('showSaved').onclick = () => run(showSaved);
-$('sort').onchange = $('minRating').onchange = $('minCount').onchange = () => { if (places.length) render(); };
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
+  view = b.dataset.view;
+  render();
+  if (view !== 'search') run(loadSaved);
+  window.scrollTo(0, 0);
+};
+for (const id of FILTERS) $(id).onchange = render;
+$('reset').onclick = () => {
+  $('minRating').value = $('minCount').value = '0';
+  $('budget').value = $('day').value = $('time').value = '';
+  $('unknown').checked = false;
+  render();
+};
+$('sort').onchange = async () => {
+  if ($('sort').value === 'near' && !position) {
+    try { position = await getPosition(); }
+    catch (e) { $('sort').value = 'score'; render(); return setStatus(e.message, true); }
+  }
+  render();
+};
+$('pick').onclick = pick;
+$('again').onclick = pick;
+$('close').onclick = () => $('dialog').close();
+$('dialog').onclose = render;
+
+$('key').value = store.get('apiKey', '');
+$('keyBox').open = !$('key').value;
+$('saveKey').onclick = () => {
+  const ok = store.set('apiKey', $('key').value.trim());
+  if (ok) $('keyBox').open = false;
+  setStatus(ok ? 'APIキーを保存しました' : 'この環境では保存できません（今回だけ使えます）', !ok);
+};
+render();
 </script>
 </body>
 </html>
